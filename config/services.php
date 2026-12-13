@@ -40,4 +40,20 @@ return [
         'cache_minutos' => 15,
     ],
 
+    // Acceso con Google (Socialite). La URL de retorno debe estar registrada en Google Cloud Console.
+    'google' => [
+        'client_id' => env('GOOGLE_CLIENT_ID'),
+        'client_secret' => env('GOOGLE_CLIENT_SECRET'),
+        'redirect' => env('GOOGLE_REDIRECT', '/auth/google/callback'),
+    ],
+
+    // Asistente Yaku: Gemini con rotacion de claves (si una se queda sin cuota se usa la siguiente).
+    'gemini' => [
+        'modelo' => env('GEMINI_MODEL', 'gemini-3.6-flash'),
+        'keys' => array_values(array_filter([
+            env('GEMINI_API_KEY'), env('GEMINI_API_KEY_2'), env('GEMINI_API_KEY_3'),
+            env('GEMINI_API_KEY_4'), env('GEMINI_API_KEY_5'),
+        ])),
+    ],
+
 ];

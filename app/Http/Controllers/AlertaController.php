@@ -45,7 +45,44 @@ class AlertaController extends Controller
             'parcelas' => \App\Models\Parcela::where('user_id', Auth::id())->orderBy('nombre')->get(['id', 'nombre']),
             'filtros' => $filtros,
             'archivadas' => Alerta::porUsuario(Auth::id())->archivadas()->count(),
+            'stats' => $this->estadisticas(Auth::id()),
         ]);
+    }
+
+    /**
+     * Estadisticas de 30 dias: alertas por dia y nivel, por tema, como se
+     * cerraron y cuanto tiempo estuvieron abiertas. Una consulta.
+     */
+    private function estadisticas(int $userId): array
+    {
+        $desde = Carbon::today()->subDays(29);
+        $todas = Alerta::porUsuario($userId)->where('created_at', '>=', $desde)
+            ->get(['nivel', 'grupo', 'created_at', 'archivada', 'archivada_en', 'archivada_por']);
+
+        $serie = ['labels' => [], 'critico' => [], 'alto' => [], 'medio' => [], 'info' => []];
+        $porDia = $todas->groupBy(fn ($a) => $a->created_at->toDateString());
+        for ($i = 29; $i >= 0; $i--) {
+            $f = Carbon::today()->subDays($i);
+            $serie['labels'][] = $f->format('d/m');
+            $dia = $porDia->get($f->toDateString(), collect());
+            foreach (['critico', 'alto', 'medio', 'info'] as $nv) {
+                $serie[$nv][] = $dia->where('nivel', $nv)->count();
+            }
+        }
+
+        $cerradas = $todas->where('archivada', true)->filter(fn ($a) => $a->archivada_en);
+        $horas = $cerradas->map(fn ($a) => $a->created_at->diffInMinutes($a->archivada_en) / 60);
+
+        return [
+            'serie' => $serie,
+            'temas' => $todas->groupBy('grupo')->map(fn ($g, $k) => ['nombre' => Alerta::TEMAS[$k] ?? ucfirst($k), 'valor' => $g->count()])->sortByDesc('valor')->values(),
+            'total' => $todas->count(),
+            'por_riego' => $cerradas->where('archivada_por', Alerta::POR_RIEGO)->count(),
+            'por_sistema' => $cerradas->where('archivada_por', Alerta::POR_SISTEMA)->count(),
+            'por_usuario' => $cerradas->where('archivada_por', Alerta::POR_USUARIO)->count(),
+            'horas_abierta' => $horas->count() ? round($horas->avg(), 1) : null,
+            'criticas' => $todas->where('nivel', Alerta::NIVEL_CRITICO)->count(),
+        ];
     }
 
     /**
@@ -156,16 +193,19 @@ class AlertaController extends Controller
     public function marcarTodasLeidas()
     {
         try {
-            $alertas = Alerta::porUsuario(Auth::id())->activas()->get();
-            
-            foreach ($alertas as $alerta) {
-                $alerta->archivar();
-            }
+            // Una sola consulta en lugar de guardar alerta por alerta.
+            $total = Alerta::porUsuario(Auth::id())->where('archivada', false)->update([
+                'leida' => true,
+                'leida_en' => now(),
+                'archivada' => true,
+                'archivada_en' => now(),
+                'archivada_por' => Alerta::POR_USUARIO,
+            ]);
 
             return response()->json([
                 'success' => true,
-                'count' => $alertas->count(),
-                'message' => $alertas->count() . ' alertas archivadas'
+                'count' => $total,
+                'message' => $total . ' alertas archivadas'
             ]);
         } catch (\Exception $e) {
             return response()->json([

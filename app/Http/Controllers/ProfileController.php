@@ -42,9 +42,10 @@ class ProfileController extends Controller
      */
     public function destroy(Request $request): RedirectResponse
     {
-        $request->validateWithBag('userDeletion', [
-            'password' => ['required', 'current_password'],
-        ]);
+        // Con contrasena se confirma con ella; si la cuenta solo usa Google, escribiendo el correo.
+        $request->user()->tienePassword()
+            ? $request->validateWithBag('userDeletion', ['password' => ['required', 'current_password']], ['password.current_password' => 'La contraseña no es correcta.'])
+            : $request->validateWithBag('userDeletion', ['email_confirmacion' => ['required', 'in:' . $request->user()->email]], ['email_confirmacion.in' => 'Escribe exactamente tu correo para confirmar.']);
 
         $user = $request->user();
 

@@ -1,0 +1,19 @@
+{
+  "name": "Makiyaku - Riego inteligente",
+  "short_name": "Makiyaku",
+  "description": "Clima real, sensores ESP32 y asistente IA para regar en el momento justo.",
+  "lang": "es-PE",
+  "start_url": "/dashboard",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#f3faf8",
+  "theme_color": "#12b99f",
+  "icons": [
+    { "src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ],
+  "shortcuts": [
+    { "name": "Panel", "url": "/dashboard" },
+    { "name": "Sensores", "url": "/sensores" },
+    { "name": "Asistente Yaku", "url": "/asistente" }
+  ]
+}

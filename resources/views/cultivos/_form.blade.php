@@ -1,5 +1,5 @@
 @php $c = $cultivo ?? new \App\Models\Cultivo(); $editando = $c->exists; $niveles = \App\Models\Cultivo::SENSIBILIDAD; $val = fn ($k) => old($k, $c->$k); @endphp
-<form method="POST" action="{{ $editando ? route('cultivos.update', $c) : route('cultivos.store') }}" class="panel" novalidate>
+<form method="POST" action="{{ $editando ? route('cultivos.update', $c) : route('cultivos.store') }}" class="panel" enctype="multipart/form-data" novalidate>
     @csrf @if($editando) @method('PUT') @endif
     @if($errors->any())<div class="flash lvl lvl-critico" role="alert" style="margin:24px 24px 0"><x-icono name="aviso" /><div><strong>Revisa {{ $errors->count() === 1 ? 'este dato' : 'estos ' . $errors->count() . ' datos' }}.</strong> Los campos con problema están marcados abajo.</div></div>@endif
 
@@ -9,6 +9,19 @@
             <x-campo name="nombreCientifico" label="Nombre científico" :value="$c->nombreCientifico" opcional maxlength="150" />
             <div class="field"><label for="tipo">Tipo</label><select id="tipo" name="tipo" class="select" required>@foreach(\App\Models\Cultivo::TIPOS as $t)<option value="{{ $t }}" @selected($val('tipo') === $t)>{{ $t }}</option>@endforeach</select>@error('tipo')<span class="err">{{ $message }}</span>@enderror</div>
             <div class="field"><label for="region">Región natural <span class="muted" style="font-weight:var(--w-regular)">(opcional)</span></label><select id="region" name="region" class="select"><option value="">Cualquiera</option>@foreach(\App\Models\Cultivo::REGIONES as $t)<option value="{{ $t }}" @selected($val('region') === $t)>{{ $t }}</option>@endforeach</select></div>
+        </div>
+    </section>
+
+    <section class="form-section"><h3>Foto</h3><p class="t-sec muted">Se muestra en el catálogo y en tus parcelas. Si no subes una, usamos una foto de referencia del cultivo.</p>
+        <div class="foto-campo">
+            <img src="{{ $c->foto }}" alt="" id="foto-prev" data-original="{{ $c->foto }}" loading="lazy">
+            <div class="stack" style="gap:8px">
+                <label class="btn" for="foto"><x-icono name="subir" :size="18" />Elegir foto</label>
+                <input id="foto" name="foto" type="file" accept="image/jpeg,image/png,image/webp" class="sr-only">
+                <span class="t-meta">JPG, PNG o WebP, hasta 5 MB.</span>
+                @if($c->imagen)<label class="check"><input type="checkbox" name="quitar_foto" value="1"> Quitar mi foto y usar la de referencia</label>@endif
+                @error('foto')<span class="err">{{ $message }}</span>@enderror
+            </div>
         </div>
     </section>
 
@@ -50,3 +63,9 @@
 
     <div class="form-actions"><a href="{{ $editando ? route('cultivos.show', $c) : route('cultivos.index') }}" class="btn">Cancelar</a><button class="btn btn-primary" type="submit" data-ocupado="Guardando...">{{ $editando ? 'Guardar cambios' : 'Crear cultivo' }}</button></div>
 </form>
+
+@push('scripts')<script>
+(function () { var i = document.getElementById('foto'), p = document.getElementById('foto-prev'); if (!i) return;
+  i.addEventListener('change', function () { var f = i.files && i.files[0]; p.src = f ? URL.createObjectURL(f) : p.dataset.original; p.classList.toggle('nueva', !!f); });
+})();
+</script>@endpush

@@ -345,6 +345,7 @@ class OpenMeteoService
     private function consultarApi(float $lat, float $lon): ?array
     {
         try {
+            $t0 = microtime(true);
             $resp = Http::timeout(10)
                 ->retry(2, 500, throw: false)
                 ->get(self::URL_PRONOSTICO, [
@@ -371,6 +372,7 @@ class OpenMeteoService
                     'past_days' => 3,
                     'forecast_days' => 6,
                 ]);
+            ApiMetricas::registrar('open_meteo', (microtime(true) - $t0) * 1000, $resp->successful(), $resp->status());
 
             if (!$resp->successful() || !$resp->json('current')) {
                 return null;

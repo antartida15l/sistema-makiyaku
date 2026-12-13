@@ -5,7 +5,7 @@
     $fmt = fn ($n, $d = 0) => number_format($n, $d, ',', '.');
     $agua = fn ($l) => $l >= 10000 ? $fmt($l / 1000, 1) . ' m³' : $fmt($l) . ' L';
     $nombreNivel = ['critico' => 'Crítica', 'alto' => 'Alta', 'medio' => 'Media', 'info' => 'Informativa'];
-    $grupos = ['riego' => 'Riego', 'helada' => 'Helada', 'calor' => 'Calor', 'lluvia' => 'Lluvia', 'ciclo' => 'Ciclo', 'hidrogel' => 'Hidrogel'];
+    $grupos = ['riego' => 'Riego', 'helada' => 'Helada', 'calor' => 'Calor', 'lluvia' => 'Lluvia', 'ciclo' => 'Ciclo', 'hidrogel' => 'Hidrogel', 'viento' => 'Viento', 'hongos' => 'Hongos', 'sensor' => 'Sensores'];
     $q = request()->query();
     // secciones segun el tipo
     $R = $reporte;

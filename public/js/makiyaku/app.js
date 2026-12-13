@@ -212,3 +212,44 @@
     if (s) { s.disabled = true; s.setAttribute('aria-busy', 'true'); s.dataset.txt = s.textContent; s.textContent = s.getAttribute('data-ocupado'); }
   });
 })(window, document);
+
+/* Registro: fuerza de contrasena, coincidencia y aviso de Bloq Mayus */
+(function (d) {
+  d.addEventListener('input', function (e) {
+    var i = e.target;
+    if (i.dataset && i.dataset.fuerza) {
+      var v = i.value, n = 0, box = d.getElementById(i.dataset.fuerza);
+      if (v.length >= 8) n++; if (/[a-z]/i.test(v) && /\d/.test(v)) n++; if (/[A-Z]/.test(v) && /[a-z]/.test(v)) n++; if (/[^\w]/.test(v) || v.length >= 12) n++;
+      if (box) { box.dataset.n = v ? Math.max(1, n) : 0; box.querySelector('.hint').textContent = !v ? 'Mínimo 8 caracteres, con letras y números.' : ['Muy débil', 'Débil', 'Aceptable', 'Buena', 'Excelente'][Math.max(1, n)]; }
+    }
+    var c = d.querySelector('[data-igual]');
+    if (c && (i === c || i.id === c.dataset.igual)) {
+      var o = d.getElementById(c.dataset.igual), m = d.querySelector('[data-igual-msg]');
+      if (m) { m.hidden = !c.value; m.textContent = c.value === o.value ? 'Las contraseñas coinciden.' : 'Las contraseñas aún no coinciden.'; m.style.color = c.value === o.value ? 'var(--ok)' : 'var(--critico)'; }
+    }
+  });
+  d.addEventListener('keyup', function (e) {
+    if (!e.getModifierState) return;
+    var h = d.querySelector('[data-caps-for="' + e.target.id + '"]'); if (h) h.hidden = !e.getModifierState('CapsLock');
+  });
+})(document);
+
+/* Cifras que cuentan hacia arriba al aparecer (KPI y metricas) */
+(function (w, d) {
+  var reducir = w.matchMedia && w.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function contar(el) {
+    var txt = el.textContent.trim(), m = txt.match(/^(-?[\d.]*\d(?:,\d+)?)(.*)$/);
+    if (!m || el.dataset.contado === txt) return;
+    var limpio = m[1].replace(/\./g, '').replace(',', '.'), fin = parseFloat(limpio);
+    if (isNaN(fin)) return;
+    var dec = (m[1].split(',')[1] || '').length, miles = m[1].indexOf('.') >= 0 && !dec ? true : m[1].indexOf('.') >= 0;
+    var fmt = function (v) { return v.toLocaleString('es-PE', { minimumFractionDigits: dec, maximumFractionDigits: dec, useGrouping: miles }) + m[2]; };
+    el.dataset.contado = txt;
+    if (reducir) return;
+    var t0 = null, dur = 900;
+    function paso(t) { if (!t0) t0 = t; var p = Math.min(1, (t - t0) / dur), e = 1 - Math.pow(1 - p, 3); el.textContent = fmt(fin * e); if (p < 1) requestAnimationFrame(paso); else { el.textContent = txt; } }
+    requestAnimationFrame(paso);
+  }
+  w.MKContar = function (raiz) { (raiz || d).querySelectorAll('.figure .v, .agro-card [data-a], .sensor-vals .v').forEach(contar); };
+  d.addEventListener('DOMContentLoaded', function () { w.MKContar(); });
+})(window, document);

@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Str;
 
 class Cultivo extends Model
 {
@@ -47,6 +48,7 @@ class Cultivo extends Model
         'cicloProductivo',
         'descripcion',
         'observaciones',
+        'imagen',
     ];
 
     /**
@@ -263,6 +265,73 @@ class Cultivo extends Model
     public function scopeCicloLargo($query, int $dias = 180)
     {
         return $query->where('cicloProductivo', '>=', $dias);
+    }
+
+    // ============================================
+    // FOTOS
+    // ============================================
+
+    /**
+     * Foto del catalogo por palabra clave del nombre (la primera que coincide).
+     * Las fotos estan en public/img/cultivos y sus creditos en creditos.json.
+     */
+    public const FOTOS = [
+        'maiz-choclo' => 'choclo', 'choclo' => 'choclo', 'amilaceo' => 'maiz-amilaceo', 'maiz' => 'maiz',
+        'palma-aceitera' => 'palma-aceitera', 'palmito' => 'palmito', 'pallar' => 'pallar',
+        'papaya' => 'papaya', 'papa' => 'papa', 'camote' => 'papa', 'yuca' => 'yuca',
+        'cana' => 'cana-de-azucar', 'canihua' => 'canihua', 'kaniwa' => 'canihua', 'quinua' => 'quinua', 'quinoa' => 'quinua',
+        'sacha' => 'sacha-inchi', 'camu' => 'camu-camu', 'castana' => 'castana',
+        'banano' => 'banano', 'platano' => 'platano', 'uva' => 'uva', 'vid' => 'uva', 'trigo' => 'trigo',
+        'pera' => 'pera', 'palta' => 'palta', 'aguacate' => 'palta', 'oregano' => 'oregano', 'manzana' => 'manzana',
+        'mango' => 'mango', 'limon' => 'limon', 'lima' => 'limon', 'haba' => 'habas', 'frijol' => 'frijol', 'frejol' => 'frijol',
+        'esparrago' => 'esparragos', 'durazno' => 'durazno', 'melocoton' => 'durazno', 'cebolla' => 'cebolla',
+        'cebada' => 'cebada', 'cafe' => 'cafe', 'cacao' => 'cacao', 'avena' => 'avena', 'arveja' => 'arveja',
+        'arroz' => 'arroz', 'arandano' => 'arandanos', 'alfalfa' => 'alfalfa', 'alcachofa' => 'alcachofa',
+        'ajo' => 'ajo', 'aceituna' => 'aceituna', 'olivo' => 'aceituna',
+    ];
+
+    /** Foto de respaldo por tipo cuando el nombre no coincide con ninguna. */
+    public const FOTOS_TIPO = [
+        'Hortalizas' => 'tipo-hortalizas', 'Cereales' => 'trigo', 'Frutales' => 'tipo-frutales',
+        'Legumbres' => 'tipo-legumbres', 'Tubérculos' => 'papa', 'Aromáticas' => 'tipo-aromaticas',
+        'Oleaginosas' => 'aceituna', 'Otros' => 'tipo-otros',
+    ];
+
+    /** Clave de la foto del catalogo que le toca a este cultivo. */
+    public function getFotoClaveAttribute(): string
+    {
+        $slug = Str::slug((string) $this->nombreCultivo);
+
+        foreach (self::FOTOS as $palabra => $clave) {
+            if (preg_match('/(^|-)' . preg_quote($palabra, '/') . '(s|es)?($|-)/', $slug)) {
+                return $clave;
+            }
+        }
+
+        return self::FOTOS_TIPO[$this->tipo] ?? 'tipo-otros';
+    }
+
+    /** URL de la foto: la subida por el usuario o la del catalogo. */
+    public function getFotoAttribute(): string
+    {
+        if ($this->imagen && is_file(public_path($this->imagen))) {
+            return asset($this->imagen) . '?v=' . filemtime(public_path($this->imagen));
+        }
+
+        return asset('img/cultivos/' . $this->foto_clave . '.jpg');
+    }
+
+    /** Credito de la foto del catalogo (autor y licencia), o null si es propia. */
+    public function getFotoCreditoAttribute(): ?array
+    {
+        if ($this->imagen && is_file(public_path($this->imagen))) {
+            return null;
+        }
+
+        static $creditos = null;
+        $creditos ??= json_decode((string) @file_get_contents(public_path('img/cultivos/creditos.json')), true) ?: [];
+
+        return $creditos[$this->foto_clave] ?? null;
     }
 
     // ============================================

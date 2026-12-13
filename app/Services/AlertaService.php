@@ -39,7 +39,15 @@ class AlertaService
         Alerta::GRUPO_LLUVIA => 12,
         Alerta::GRUPO_CICLO => 72,
         Alerta::GRUPO_HIDROGEL => 72,
+        Alerta::GRUPO_VIENTO => 6,
+        Alerta::GRUPO_HONGOS => 24,
     ];
+
+    /** Alertas sin archivar de la parcela en proceso, agrupadas por grupo (una consulta por parcela). */
+    private array $abiertas = [];
+
+    /** Alertas descartadas por el usuario hace poco, por grupo. */
+    private array $descartadas = [];
 
     /** Horas después de las cuales el clima guardado ya no es confiable. */
     private const CLIMA_VENCE_HORAS = 6;
@@ -134,6 +142,8 @@ class AlertaService
             return [];
         }
 
+        $this->precargar($parcela);
+
         $clima = $parcela->climaActual;
         $climaVigente = $clima && $clima->fecha_registro
             && $clima->fecha_registro->gte(now()->subHours(self::CLIMA_VENCE_HORAS));
@@ -145,6 +155,8 @@ class AlertaService
         $helada = $climaUsable ? $this->evaluarHelada($parcela, $climaUsable) : null;
         $calor = $climaUsable ? $this->evaluarCalor($parcela, $climaUsable) : null;
         $lluvia = $climaUsable ? $this->evaluarLluvia($parcela, $climaUsable, $evRiego) : null;
+        $viento = $climaUsable ? $this->evaluarViento($parcela, $climaUsable) : null;
+        $hongos = $climaUsable ? $this->evaluarHongos($parcela, $climaUsable) : null;
         $ciclo = $this->evaluarCiclo($parcela);
         $hidrogel = $this->evaluarHidrogel($parcela);
 
@@ -161,6 +173,8 @@ class AlertaService
             $this->sincronizar($parcela, Alerta::GRUPO_HELADA, $helada, $cambios);
             $this->sincronizar($parcela, Alerta::GRUPO_CALOR, $calor, $cambios);
             $this->sincronizar($parcela, Alerta::GRUPO_LLUVIA, $lluvia, $cambios);
+            $this->sincronizar($parcela, Alerta::GRUPO_VIENTO, $viento, $cambios);
+            $this->sincronizar($parcela, Alerta::GRUPO_HONGOS, $hongos, $cambios);
 
             // Los indicadores del registro de clima reflejan lo mismo que las alertas.
             $clima->update([
@@ -543,6 +557,82 @@ class AlertaService
         ];
     }
 
+    /**
+     * Viento fuerte: tumba plantas, quiebra ramas y vuelve inutil fumigar.
+     * Usa la rafaga actual (m/s) y cae a la velocidad media si no hay rafaga.
+     */
+    private function evaluarViento(Parcela $parcela, ClimaHistorial $clima): ?array
+    {
+        $rafaga = (float) ($clima->viento_rafaga ?? 0);
+        $media = (float) ($clima->viento_velocidad ?? 0);
+        $kmh = round(max($rafaga, $media * 1.4) * 3.6);
+
+        $activa = $this->alertaActiva($parcela, Alerta::GRUPO_VIENTO) !== null;
+        $umbral = $activa ? 40 : 45; // histeresis para que no parpadee
+
+        $puntaje = match (true) {
+            $kmh >= 75 => 80,
+            $kmh >= 60 => 65,
+            $kmh >= $umbral => 42,
+            default => null,
+        };
+
+        if ($puntaje === null) {
+            return null;
+        }
+
+        $mensaje = "{$parcela->nombre}: ráfagas de unos {$kmh} km/h. No fumigues ni apliques fertilizante foliar: el producto se desvía y se pierde. ";
+        $mensaje .= $puntaje >= 65
+            ? 'Asegura tutores, mallas y coberturas, y revisa el riego por aspersión: con este viento se pierde mucha agua.'
+            : 'Si riegas por aspersión, hazlo cuando el viento baje (temprano en la mañana).';
+
+        return [
+            'grupo' => Alerta::GRUPO_VIENTO,
+            'tipo' => Alerta::TIPO_VIENTO_FUERTE,
+            'puntaje' => $puntaje,
+            'titulo' => $puntaje >= 65 ? 'Viento fuerte' : 'Viento: no fumigues hoy',
+            'mensaje' => $mensaje,
+            'icono' => 'viento',
+            'accion_texto' => 'Ver parcela',
+            'datos' => ['rafaga_kmh' => $kmh, 'viento_kmh' => round($media * 3.6), 'direccion' => $clima->viento_direccion_texto],
+            'expira' => now()->addHours(6),
+        ];
+    }
+
+    /**
+     * Riesgo de hongos (mildiu, roya, tizon): humedad muy alta sostenida con
+     * temperaturas templadas y agua reciente sobre las hojas.
+     */
+    private function evaluarHongos(Parcela $parcela, ClimaHistorial $clima): ?array
+    {
+        $hr = (int) $clima->humedad;
+        $t = (float) $clima->temperatura;
+        $mojado = (float) $clima->lluvia_72h_mm >= 3 || (int) $clima->probabilidad_lluvia_24h >= 60;
+
+        if ($hr < 85 || $t < 10 || $t > 30 || !$mojado) {
+            return null;
+        }
+
+        $templado = $t >= 15 && $t <= 25;
+        $puntaje = ($hr >= 92 && $templado) ? 60 : ($templado ? 45 : 40);
+
+        $mensaje = "{$parcela->nombre}: humedad de {$hr}% con {$this->n($t)} °C y hojas mojadas. Son condiciones favorables para hongos " .
+            "(mildiu, roya, tizón) en {$parcela->cultivo->nombreCultivo}. Revisa el envés de las hojas, evita regar por encima de las plantas " .
+            'y, si ves manchas, consulta un tratamiento preventivo.';
+
+        return [
+            'grupo' => Alerta::GRUPO_HONGOS,
+            'tipo' => Alerta::TIPO_RIESGO_HONGOS,
+            'puntaje' => $puntaje,
+            'titulo' => $puntaje >= 60 ? 'Riesgo alto de hongos' : 'Condiciones para hongos',
+            'mensaje' => $mensaje,
+            'icono' => 'hoja',
+            'accion_texto' => 'Ver parcela',
+            'datos' => ['humedad' => $hr, 'temperatura' => $t, 'lluvia_72h_mm' => (float) $clima->lluvia_72h_mm],
+            'expira' => now()->addHours(24),
+        ];
+    }
+
     private function evaluarCiclo(Parcela $parcela): ?array
     {
         $ciclo = (int) $parcela->cultivo->cicloProductivo;
@@ -624,12 +714,7 @@ class AlertaService
      */
     private function sincronizar(Parcela $parcela, string $grupo, ?array $candidata, array &$cambios): void
     {
-        $activas = Alerta::where('parcela_id', $parcela->id)
-            ->where('grupo', $grupo)
-            ->where('archivada', false)
-            ->orderByDesc('id')
-            ->get();
-
+        $activas = collect($this->abiertas[$grupo] ?? []);
         $existente = $activas->shift();
 
         // Duplicados heredados: se cierran, queda solo la mas reciente.
@@ -696,12 +781,8 @@ class AlertaService
 
         // Si el usuario la descarto hace poco, solo vuelve si empeora.
         $horas = self::ENFRIAMIENTO_HORAS[$grupo] ?? 6;
-        $descartada = Alerta::where('parcela_id', $parcela->id)
-            ->where('grupo', $grupo)
-            ->where('archivada_por', Alerta::POR_USUARIO)
-            ->where('archivada_en', '>', now()->subHours($horas))
-            ->orderByDesc('archivada_en')
-            ->first();
+        $descartada = collect($this->descartadas[$grupo] ?? [])
+            ->first(fn (Alerta $a) => $a->archivada_en && $a->archivada_en->gt(now()->subHours($horas)));
 
         if ($descartada && Alerta::rangoNivel($nivel) <= Alerta::rangoNivel($descartada->nivel)) {
             return;
@@ -712,10 +793,33 @@ class AlertaService
 
     private function alertaActiva(Parcela $parcela, string $grupo): ?Alerta
     {
-        return Alerta::where('parcela_id', $parcela->id)
-            ->where('grupo', $grupo)
-            ->activas()
-            ->first();
+        return collect($this->abiertas[$grupo] ?? [])
+            ->first(fn (Alerta $a) => !$a->fecha_expiracion || $a->fecha_expiracion->isFuture());
+    }
+
+    /**
+     * Carga en dos consultas lo que antes costaba dos por grupo: las alertas
+     * abiertas de la parcela y las que el usuario descarto en las ultimas 72 horas.
+     */
+    private function precargar(Parcela $parcela): void
+    {
+        $this->abiertas = Alerta::where('parcela_id', $parcela->id)
+            ->where('archivada', false)
+            ->orderByDesc('id')
+            ->get()
+            ->groupBy('grupo')
+            ->map(fn ($g) => $g->values()->all())
+            ->all();
+
+        $this->descartadas = Alerta::where('parcela_id', $parcela->id)
+            ->where('archivada', true)
+            ->where('archivada_por', Alerta::POR_USUARIO)
+            ->where('archivada_en', '>', now()->subHours(max(self::ENFRIAMIENTO_HORAS)))
+            ->orderByDesc('archivada_en')
+            ->get()
+            ->groupBy('grupo')
+            ->map(fn ($g) => $g->values()->all())
+            ->all();
     }
 
     private function archivarGrupo(Parcela $parcela, string $grupo, string $por): void

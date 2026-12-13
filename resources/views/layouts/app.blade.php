@@ -7,7 +7,9 @@
         ['clima.index', 'Clima', 'clima', 'clima.*'],
         ['alertas.index', 'Alertas', 'alerta', 'alertas.*'],
         ['recomendaciones.todas', 'Recomendaciones', 'consejo', 'recomendaciones.*'],
+        ['sensores.index', 'Sensores', 'gps', 'sensores.*'],
         ['reportes.index', 'Reportes', 'reportes', 'reportes.*'],
+        ['asistente.index', 'Yaku IA', 'consejo', 'asistente.*'],
     ];
     $tabs = ['dashboard', 'parcelas.index', 'clima.index', 'alertas.index'];
     $contador = fn () => '<span class="nav-count" data-alertas-count ' . (($alertasActivas ?? 0) ? '' : 'hidden') . '>' . ($alertasActivas ?? 0) . '</span>';
@@ -21,6 +23,8 @@
     <meta name="theme-color" content="#12b99f">
     <title>@yield('title', 'Panel') - Makiyaku</title>
     <link rel="icon" type="image/svg+xml" href="{{ asset('favicon.svg') }}">
+<link rel="manifest" href="{{ asset('manifest.webmanifest') }}">
+<meta name="apple-mobile-web-app-capable" content="yes">
     <link rel="stylesheet" href="{{ asset('css/makiyaku.css') }}?v={{ @filemtime(public_path('css/makiyaku.css')) }}">
     <script>(function(){try{var t=localStorage.getItem('mk-tema');if(t)document.documentElement.setAttribute('data-theme',t)}catch(e){}})()</script>
     @stack('styles')
@@ -54,9 +58,9 @@
                     <span class="badge-dot" data-alertas-count @if(!($alertasActivas ?? 0)) hidden @endif>{{ $alertasActivas ?? 0 }}</span>
                 </a>
                 <div class="menu">
-                    <button class="icon-btn" data-menu aria-haspopup="true" aria-expanded="false" aria-label="Menú de {{ $u->name }}"><span class="avatar" style="width:34px;height:34px;font-size:14px">{{ $u->iniciales() }}</span></button>
+                    <button class="icon-btn" data-menu aria-haspopup="true" aria-expanded="false" aria-label="Menú de {{ $u->name }}">@if($u->avatar)<img src="{{ $u->avatar }}" alt="" class="avatar" style="width:34px;height:34px" referrerpolicy="no-referrer">@else<span class="avatar" style="width:34px;height:34px;font-size:14px">{{ $u->iniciales() }}</span>@endif</button>
                     <div class="menu-pop" hidden>
-                        <div style="padding:8px 12px"><strong class="t-sec" style="color:var(--ink)">{{ $u->name }}</strong><div class="t-meta">{{ $u->email }}</div></div>
+                        <div style="padding:8px 12px"><strong class="t-sec" style="color:var(--ink)">{{ $u->name }}</strong><div class="t-meta">{{ $u->email }}</div>@if($u->usaGoogle())<div class="t-meta" style="color:var(--ok)">Conectado con Google</div>@endif</div>
                         <div class="menu-sep"></div>
                         <a class="menu-item" href="{{ route('profile.edit') }}"><x-icono name="ajustes" :size="18" />Perfil y ajustes</a>
                         <button class="menu-item" type="button" data-tema-toggle><x-icono name="luna" :size="18" />Cambiar tema</button>
@@ -108,16 +112,42 @@
 
 <div class="toasts" aria-live="polite"></div>
 
+{{-- Asistente Yaku flotante (no se muestra en su propia pagina) --}}
+@unless(request()->routeIs('asistente.*'))
+<button type="button" class="yaku-fab" data-yaku-toggle aria-controls="yaku-flotante" aria-expanded="false" aria-label="Abrir asistente Yaku"><span class="yaku-fab-ic" aria-hidden="true"><x-icono name="agua" :size="22" /></span><span class="yaku-fab-txt">Pregúntale a Yaku</span></button>
+<section class="yaku-pop" id="yaku-flotante" hidden data-yaku aria-label="Asistente Yaku">
+    <header class="yaku-pop-head">
+        <span class="yk-av lg" aria-hidden="true"><x-icono name="agua" :size="20" /></span>
+        <div><strong>Yaku</strong><div class="t-meta">Asistente agrícola con IA</div></div>
+        <a href="{{ route('asistente.index') }}" class="icon-btn" aria-label="Abrir en pantalla completa" title="Pantalla completa"><x-icono name="capas" :size="18" /></a>
+        <button type="button" class="icon-btn" data-yaku-limpiar aria-label="Nueva conversación" title="Nueva conversación"><x-icono name="borrar" :size="18" /></button>
+        <button type="button" class="icon-btn" data-yaku-toggle aria-label="Cerrar asistente"><x-icono name="cerrar" :size="18" /></button>
+    </header>
+    <div class="yaku-log" data-yaku-log aria-live="polite"></div>
+    <div class="yaku-sug" data-yaku-sug>
+        <button type="button" class="chip">¿Qué parcela riego hoy?</button>
+        <button type="button" class="chip">¿Hay helada esta semana?</button>
+        <button type="button" class="chip">¿Cómo conecto mi ESP32?</button>
+    </div>
+    <form class="yaku-form" data-yaku-form>
+        <label for="yaku-in-f" class="sr-only">Escribe tu pregunta</label>
+        <textarea id="yaku-in-f" class="textarea" rows="1" maxlength="800" placeholder="Pregunta algo a Yaku..." required></textarea>
+        <button type="submit" class="btn btn-primary" aria-label="Enviar"><x-icono name="derecha" :size="20" /></button>
+    </form>
+</section>
+@endunless
+
 <script>
 window.MK_CFG = {
     csrf: @json(csrf_token()),
-    rutas: { recientes: @json(route('alertas.recientes')), contador: @json(route('alertas.contador')), preferencias: @json(route('preferencias.guardar')) },
+    rutas: { recientes: @json(route('alertas.recientes')), contador: @json(route('alertas.contador')), preferencias: @json(route('preferencias.guardar')), yaku: @json(route('asistente.chat')) },
     prefs: @json($u?->preferenciasPublicas() ?? []),
 };
 </script>
 <script src="{{ asset('js/makiyaku/particulas.js') }}?v={{ @filemtime(public_path('js/makiyaku/particulas.js')) }}" defer></script>
 <script src="{{ asset('js/makiyaku/sonidos.js') }}?v={{ @filemtime(public_path('js/makiyaku/sonidos.js')) }}" defer></script>
 <script src="{{ asset('js/makiyaku/app.js') }}?v={{ @filemtime(public_path('js/makiyaku/app.js')) }}" defer></script>
+<script src="{{ asset('js/makiyaku/yaku.js') }}?v={{ @filemtime(public_path('js/makiyaku/yaku.js')) }}" defer></script>
 @stack('scripts')
 </body>
 </html>

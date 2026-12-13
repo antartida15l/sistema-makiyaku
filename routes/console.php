@@ -41,3 +41,9 @@ Schedule::call(function () {
     $n = ClimaHistorial::where('fecha_registro', '<', now()->subDays(30))->delete();
     logger()->info("Historial de clima: {$n} registros antiguos eliminados");
 })->dailyAt('03:30')->name('limpiar-clima');
+
+// Sensores ESP32: aviso de desconexion y limpieza de lecturas de mas de un ano.
+Schedule::command('sensores:revisar')
+    ->everyTenMinutes()
+    ->name('revisar-sensores')
+    ->withoutOverlapping();

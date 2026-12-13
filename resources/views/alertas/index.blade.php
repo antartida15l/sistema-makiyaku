@@ -4,7 +4,7 @@
 @section('content')
 @php
     $niveles = ['critico' => ['Críticas', 'Actúa ahora'], 'alto' => ['Altas', 'Atiende hoy'], 'medio' => ['Medias', 'Prepárate'], 'info' => ['Informativas', 'Solo para saber']];
-    $temas = ['riego' => 'Riego', 'helada' => 'Helada', 'calor' => 'Calor', 'lluvia' => 'Lluvia', 'ciclo' => 'Ciclo del cultivo', 'hidrogel' => 'Hidrogel'];
+    $temas = \App\Models\Alerta::TEMAS;
     $hay = collect($filtros)->filter()->isNotEmpty();
     $fmt = fn ($n) => number_format($n, 0, ',', '.');
 @endphp
@@ -17,6 +17,25 @@
         @if($resumen['total'])<button class="btn" type="button" id="btn-todas"><x-icono name="ok" :size="18" />Archivar todas</button>@endif
     </div>
 </header>
+
+@if($stats['total'])
+<section class="panel alert-stats" aria-labelledby="h-st" style="margin-bottom:24px">
+    <div class="panel-head"><h2 id="h-st">Últimos 30 días</h2><span class="t-meta">{{ $stats['total'] }} {{ $stats['total'] === 1 ? 'alerta generada' : 'alertas generadas' }}</span></div>
+    <div class="panel-body">
+        <div class="kpis kpis-5" style="margin-bottom:20px">
+            <div class="figure"><span class="l">Generadas</span><span class="v">{{ $stats['total'] }}</span><span class="d">{{ $stats['criticas'] }} críticas</span></div>
+            <div class="figure"><span class="l">Resueltas regando</span><span class="v">{{ $stats['por_riego'] }}</span><span class="d">al registrar un riego</span></div>
+            <div class="figure"><span class="l">Cerradas solas</span><span class="v">{{ $stats['por_sistema'] }}</span><span class="d">el riesgo pasó</span></div>
+            <div class="figure"><span class="l">Archivadas por ti</span><span class="v">{{ $stats['por_usuario'] }}</span><span class="d">descartadas</span></div>
+            <div class="figure"><span class="l">Tiempo abierta</span><span class="v">{{ $stats['horas_abierta'] !== null ? number_format($stats['horas_abierta'], 1, ',', '.') : '—' }}<small> h</small></span><span class="d">promedio hasta cerrarse</span></div>
+        </div>
+        <div class="grid" style="grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:24px;align-items:center">
+            <div id="ch-al30" aria-label="Alertas por día y nivel"></div>
+            <div id="ch-temas" aria-label="Alertas por tema"></div>
+        </div>
+    </div>
+</section>
+@endif
 
 <div class="grid g-main">
 <div class="stack" style="min-width:0">
@@ -47,6 +66,13 @@
                         <div class="row" style="gap:8px"><h3 style="font-size:var(--t-body);font-family:var(--font-ui)">{{ $al->titulo }}</h3><span class="tag lvl lvl-{{ $al->nivel }}">{{ $al->etiqueta_nivel }}</span><span class="t-meta">{{ ($al->actualizada_en ?? $al->created_at)->diffForHumans() }}</span></div>
                         <a href="{{ route('parcelas.show', $al->parcela_id) }}" class="t-sec">{{ $al->parcela->nombre ?? 'Parcela' }}@if($al->parcela?->cultivo), {{ $al->parcela->cultivo->nombreCultivo }}@endif</a>
                         <p style="margin-top:8px;max-width:72ch">{{ $al->mensaje }}</p>
+                        <div class="urgencia" title="Urgencia {{ $al->puntaje_urgencia }} de 100"><span class="t-meta">Urgencia</span><span class="urg-bar"><i style="width:{{ (int) $al->puntaje_urgencia }}%"></i></span><span class="num t-meta">{{ (int) $al->puntaje_urgencia }}/100</span></div>
+                        @if(!empty($d['puntaje_desglose']))
+                            @php $etq = ['dias_sin_regar' => 'Días sin regar', 'clima' => 'Clima', 'sensibilidad' => 'Sensibilidad del cultivo', 'etapa_consumo' => 'Etapa de mayor consumo', 'hidrogel' => 'Hidrogel']; @endphp
+                            <details class="porque"><summary>Por qué esta urgencia</summary>
+                                <ul>@foreach($d['puntaje_desglose'] as $k => $v)@if($v != 0)<li><span>{{ $etq[$k] ?? $k }}</span><span class="num {{ $v < 0 ? 'neg' : '' }}">{{ $v > 0 ? '+' : '' }}{{ rtrim(rtrim(number_format($v, 1, ',', ''), '0'), ',') }}</span></li>@endif @endforeach</ul>
+                            </details>
+                        @endif
                         @if(isset($d['litros_recomendados']) && $d['litros_recomendados'] > 0)
                             <div class="row" style="gap:24px;margin-top:12px">
                                 <div class="figure"><span class="l">Agua recomendada</span><span class="num" style="font-size:var(--t-lg);font-weight:var(--w-semibold)">{{ $d['litros_recomendados'] >= 1000 ? number_format($d['litros_recomendados'] / 1000, 1, ',', '.') . ' m³' : $fmt($d['litros_recomendados']) . ' L' }}</span></div>
@@ -107,6 +133,7 @@
 @endsection
 
 @push('scripts')
+<script src="{{ asset('js/makiyaku/charts.js') }}?v={{ @filemtime(public_path('js/makiyaku/charts.js')) }}"></script>
 <script>
 document.addEventListener('DOMContentLoaded', function () {
   var csrf = document.querySelector('meta[name=csrf-token]').content;
@@ -132,6 +159,16 @@ document.addEventListener('DOMContentLoaded', function () {
       fetch(@json(route('alertas.marcar-todas-leidas')), { method: 'POST', headers: { 'X-CSRF-TOKEN': csrf, Accept: 'application/json' }, credentials: 'same-origin' }).then(function (r) { return r.json(); }).then(function () { location.reload(); });
     });
   });
+
+  /* estadisticas */
+  var c30 = document.getElementById('ch-al30');
+  if (c30 && window.MKCharts) {
+    var st = @json($stats);
+    MKCharts.barras(c30, { labels: st.serie.labels, apilado: true, enteros: true, alto: 200, maxX: 8, rangos: [30, 14, 7], rangoTxt: function (n) { return n + ' días'; }, desdeFin: true, series: [
+      { nombre: 'Críticas', datos: st.serie.critico, color: 'critico' }, { nombre: 'Altas', datos: st.serie.alto, color: 'alto' },
+      { nombre: 'Medias', datos: st.serie.medio, color: 'medio' }, { nombre: 'Info', datos: st.serie.info, color: 'chart-5' }], fmtY: function (v) { return MKCharts.fnum(v, 0); } });
+    MKCharts.dona(document.getElementById('ch-temas'), { items: st.temas, tam: 190, centro: { valor: String(st.total), texto: 'alertas' } });
+  }
 
   /* sonido */
   var sw = document.getElementById('sw-sonido'), vol = document.getElementById('vol');

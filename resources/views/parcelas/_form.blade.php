@@ -24,11 +24,11 @@
                 <select id="idCultivo" name="idCultivo" class="select" required @error('idCultivo') aria-invalid="true" @enderror>
                     <option value="">Elige un cultivo</option>
                     @foreach($cultivos as $c)
-                        <option value="{{ $c->idCultivo }}" data-riego="{{ $c->frecuenciaRiegoMin }} a {{ $c->frecuenciaRiegoMax }} días" data-litros="{{ rtrim(rtrim(number_format($c->litrosPorM2Dia, 2, ',', ''), '0'), ',') }}" data-ciclo="{{ $c->cicloProductivo }}" data-temp="{{ rtrim(rtrim(number_format($c->tempCriticaMinima, 1, ',', ''), '0'), ',') }} a {{ rtrim(rtrim(number_format($c->tempCriticaMaxima, 1, ',', ''), '0'), ',') }} °C" @selected($v('idCultivo', $parcela->idCultivo) == $c->idCultivo)>{{ $c->nombreCultivo }}@if($c->region) ({{ $c->region }})@endif</option>
+                        <option value="{{ $c->idCultivo }}" data-riego="{{ $c->frecuenciaRiegoMin }} a {{ $c->frecuenciaRiegoMax }} días" data-litros="{{ rtrim(rtrim(number_format($c->litrosPorM2Dia, 2, ',', ''), '0'), ',') }}" data-ciclo="{{ $c->cicloProductivo }}" data-foto="{{ $c->foto }}" data-temp="{{ rtrim(rtrim(number_format($c->tempCriticaMinima, 1, ',', ''), '0'), ',') }} a {{ rtrim(rtrim(number_format($c->tempCriticaMaxima, 1, ',', ''), '0'), ',') }} °C" @selected($v('idCultivo', $parcela->idCultivo ?? request('cultivo')) == $c->idCultivo)>{{ $c->nombreCultivo }}@if($c->region) ({{ $c->region }})@endif</option>
                     @endforeach
                 </select>
                 @error('idCultivo')<span class="err">{{ $message }}</span>@enderror
-                <span class="hint" id="info-cultivo" aria-live="polite"></span>
+                <div class="cultivo-prev" id="cultivo-prev" hidden><img alt="" id="cultivo-img"><span class="hint" id="info-cultivo" aria-live="polite"></span></div>
             </div>
             <x-campo name="area" label="Superficie" type="number" step="0.01" min="0.01" :value="$parcela->area" required sufijo="m²" inputmode="decimal" hint="1 hectárea son 10.000 m². " />
             @if($editando)
@@ -108,6 +108,7 @@
   var cult = $('idCultivo'), info = $('info-cultivo');
   function pintarCultivo() {
     var o = cult.options[cult.selectedIndex];
+    var box = $('cultivo-prev'); box.hidden = !(o && o.value); if (o && o.value) $('cultivo-img').src = o.dataset.foto;
     info.textContent = o && o.value ? 'Riego cada ' + o.dataset.riego + ', unos ' + o.dataset.litros + ' L por m² al día' + (o.dataset.ciclo ? ', ciclo de ' + o.dataset.ciclo + ' días' : '') + '. Soporta ' + o.dataset.temp + '.' : '';
   }
   cult.addEventListener('change', pintarCultivo); pintarCultivo();

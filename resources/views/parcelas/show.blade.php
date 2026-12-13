@@ -19,7 +19,8 @@
     $sueloP = $pronostico ? collect($pronostico['agro']['humedad_suelo'])->take(3)->pluck('humedad')->filter(fn ($v) => $v !== null) : collect();
 @endphp
 
-<header class="page-head">
+<header class="page-head parcela-head @if($cu) con-foto @endif">
+    @if($cu)<a href="{{ route('cultivos.show', $cu) }}" class="parcela-foto" title="Ver ficha de {{ $cu->nombreCultivo }}"><img src="{{ $cu->foto }}" alt="{{ $cu->nombreCultivo }}"></a>@endif
     <div>
         <div class="row" style="gap:8px"><h1>{{ $parcela->nombre }}</h1><span class="tag lvl lvl-{{ $estadoTag[0] }}">{{ $estadoTag[1] }}</span></div>
         <p>{{ $cu?->nombreCultivo ?? 'Sin cultivo' }}, {{ $fmt($parcela->area) }} m²@if($parcela->ubicacion), {{ $parcela->ubicacion->distrito }}, {{ $parcela->ubicacion->provincia }}@endif</p>
@@ -106,6 +107,32 @@
 </div>
 
 <aside class="stack-lg" style="min-width:0">
+    <section class="panel" aria-labelledby="h-sn">
+        <div class="panel-head"><h2 id="h-sn">Sensor en el campo</h2>@if($sensores->isNotEmpty())<a href="{{ route('sensores.show', $sensores->first()) }}" class="t-sec">Ver en vivo</a>@endif</div>
+        <div class="panel-body">
+        @forelse($sensores as $sn)
+            @php $ls = $sn->ultimaLectura; $min = (float) ($parcela->humedad_minima ?? 30); $max = (float) ($parcela->humedad_maxima ?? 70); @endphp
+            <div class="sensor-compare">
+                <div class="row between" style="flex-wrap:nowrap"><strong>{{ $sn->nombre }}</strong><span class="tag lvl lvl-{{ $sn->en_linea ? 'ok' : 'alto' }}">{{ $sn->en_linea ? 'En línea' : 'Sin conexión' }}</span></div>
+                @if($ls && $ls->humedad_suelo !== null)
+                    <div class="barra-hum" style="--min:{{ $min }}%;--max:{{ $max }}%">
+                        <span class="zona" aria-hidden="true"></span>
+                        <span class="marca real" style="left:{{ min(100, $ls->humedad_suelo) }}%" title="Sensor"><b>{{ number_format($ls->humedad_suelo, 0) }}%</b></span>
+                        @if($sueloP->count())<span class="marca modelo" style="left:{{ min(100, round($sueloP->avg())) }}%" title="Modelo satelital"><b>{{ number_format($sueloP->avg(), 0) }}%</b></span>@endif
+                    </div>
+                    <div class="legend" style="margin-top:6px"><span><i style="background:var(--accent)"></i>Sensor (real)</span>@if($sueloP->count())<span><i style="background:var(--chart-6)"></i>Open-Meteo (modelo)</span>@endif<span><i style="background:color-mix(in srgb,var(--ok) 35%,transparent)"></i>Rango ideal {{ $min }}–{{ $max }}%</span></div>
+                    <p class="t-sec muted" style="margin-top:8px">{{ $ls->humedad_suelo < $min ? 'El suelo está seco: conviene regar.' : ($ls->humedad_suelo > $max ? 'Hay exceso de agua: no riegues.' : 'Humedad dentro del rango ideal.') }} Lectura {{ $ls->leido_en->diffForHumans() }}.</p>
+                @else
+                    <p class="t-sec muted" style="margin-top:8px">Aún no envía lecturas de humedad.</p>
+                @endif
+            </div>
+        @empty
+            <p class="t-sec muted">El modelo satelital estima la humedad del suelo, pero un sensor ESP32 la mide de verdad en tu parcela.</p>
+            <a href="{{ route('sensores.index') }}" class="btn btn-sm" style="margin-top:12px"><x-icono name="gps" :size="16" />Conectar un sensor</a>
+        @endforelse
+        </div>
+    </section>
+
     <section class="panel" aria-labelledby="h-cl">
         <div class="panel-head"><h2 id="h-cl">Clima ahora</h2>@if($c)<span class="t-meta">{{ $c->fecha_registro->diffForHumans() }}</span>@endif</div>
         @if($c)

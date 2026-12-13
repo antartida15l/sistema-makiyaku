@@ -19,7 +19,7 @@ class User extends Authenticatable
         'hojas' => true,        // hojas flotantes de fondo
     ];
 
-    protected $fillable = ['name', 'email', 'password', 'preferencias'];
+    protected $fillable = ['name', 'email', 'password', 'preferencias', 'provider', 'provider_id', 'avatar', 'password_definida', 'email_verified_at'];
 
     protected $hidden = ['password', 'remember_token'];
 
@@ -29,6 +29,7 @@ class User extends Authenticatable
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
             'preferencias' => 'array',
+            'password_definida' => 'boolean',
         ];
     }
 
@@ -47,6 +48,22 @@ class User extends Authenticatable
     public function recomendaciones(): HasMany
     {
         return $this->hasMany(Recomendacion::class);
+    }
+
+    public function dispositivos(): HasMany
+    {
+        return $this->hasMany(Dispositivo::class);
+    }
+
+    /** Las cuentas creadas con Google no conocen su contrasena aleatoria hasta que eligen una. */
+    public function tienePassword(): bool
+    {
+        return $this->password_definida ?? true;
+    }
+
+    public function usaGoogle(): bool
+    {
+        return ($this->provider ?? 'local') === 'google';
     }
 
     // ---------- Preferencias ----------

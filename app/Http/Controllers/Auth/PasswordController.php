@@ -15,14 +15,21 @@ class PasswordController extends Controller
      */
     public function update(Request $request): RedirectResponse
     {
+        $u = $request->user();
         $validated = $request->validateWithBag('updatePassword', [
-            'current_password' => ['required', 'current_password'],
-            'password' => ['required', Password::defaults(), 'confirmed'],
+            // Quien entro con Google y nunca eligio contrasena no tiene una "actual" que escribir.
+            'current_password' => $u->tienePassword() ? ['required', 'current_password'] : ['nullable'],
+            'password' => ['required', Password::min(8)->letters()->numbers(), 'confirmed'],
+        ], [
+            'current_password.required' => 'Escribe tu contraseña actual.',
+            'current_password.current_password' => 'La contraseña actual no es correcta.',
+            'password.confirmed' => 'Las contraseñas nuevas no coinciden.',
+            'password.min' => 'Usa al menos 8 caracteres.',
+            'password.letters' => 'Incluye al menos una letra.',
+            'password.numbers' => 'Incluye al menos un número.',
         ]);
 
-        $request->user()->update([
-            'password' => Hash::make($validated['password']),
-        ]);
+        $u->forceFill(['password' => Hash::make($validated['password']), 'password_definida' => true])->save();
 
         return back()->with('status', 'password-updated');
     }

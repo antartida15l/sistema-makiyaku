@@ -55,8 +55,11 @@
                 <tr>
                     <td><a href="{{ route('parcelas.show', $p) }}" aria-label="Abrir {{ $p->nombre }}"><x-gota :nivel="$p->nivel_agua" :tono="$p->tono_riego" style="width:40px;height:52px" /></a></td>
                     <td>
-                        <a href="{{ route('parcelas.show', $p) }}" style="color:var(--ink);font-weight:var(--w-medium);font-size:var(--t-body)">{{ $p->nombre }}</a>
-                        <div class="t-sec muted">{{ $p->cultivo?->nombreCultivo ?? 'Sin cultivo' }}@if($p->estado !== 'activa'), {{ $p->estado }}@endif</div>
+                        <div class="row" style="flex-wrap:nowrap;gap:12px">
+                            @if($p->cultivo)<img src="{{ $p->cultivo->foto }}" alt="" class="crop-mini" loading="lazy">@endif
+                            <div><a href="{{ route('parcelas.show', $p) }}" style="color:var(--ink);font-weight:var(--w-medium);font-size:var(--t-body)">{{ $p->nombre }}</a>
+                            <div class="t-sec muted">{{ $p->cultivo?->nombreCultivo ?? 'Sin cultivo' }}@if($p->estado !== 'activa'), {{ $p->estado }}@endif</div></div>
+                        </div>
                     </td>
                     <td class="r">{{ number_format($p->area, 0, ',', '.') }} m²</td>
                     <td>

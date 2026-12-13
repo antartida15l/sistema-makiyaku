@@ -2,20 +2,45 @@
 @section('title', $cultivo->nombreCultivo)
 @section('content')
 @php
-    $n = fn ($v, $d = 1) => rtrim(rtrim(number_format($v, $d, ',', ''), '0'), ',');
+    $n = fn ($v, $d = 1) => $d ? rtrim(rtrim(number_format((float) $v, $d, ',', ''), '0'), ',') : number_format((float) $v, 0, ',', '.'); // sin decimales no se recortan ceros (180 no es 18)
     $niv = ['Muy Baja' => 1, 'Baja' => 2, 'Media' => 3, 'Media-Alta' => 4, 'Alta' => 5, 'Muy Alta' => 6];
     $medidor = function ($valor) use ($niv) { $k = $niv[$valor] ?? 3; return $k; };
     // escala de temperatura de -15 a 45 C
     $pos = fn ($t) => max(0, min(100, ($t + 15) / 60 * 100));
 @endphp
-<header class="page-head">
-    <div><h1>{{ $cultivo->nombreCultivo }}</h1><p><i>{{ $cultivo->nombreCientifico }}</i>@if($cultivo->nombreCientifico), @endif{{ $cultivo->tipo }}@if($cultivo->region), {{ $cultivo->region }}@endif</p></div>
-    <div class="head-actions">
+@php $cr = $cultivo->foto_credito; @endphp
+<header class="crop-hero">
+    <img src="{{ $cultivo->foto }}" alt="{{ $cultivo->nombreCultivo }}" class="crop-hero-img" fetchpriority="high">
+    <div class="crop-hero-txt">
+        <span class="crop-tipo">{{ $cultivo->tipo }}@if($cultivo->region) · {{ $cultivo->region }}@endif</span>
+        <h1>{{ $cultivo->nombreCultivo }}</h1>
+        @if($cultivo->nombreCientifico)<p><i>{{ $cultivo->nombreCientifico }}</i></p>@endif
+        <div class="crop-chips">
+            <span><x-icono name="agua" :size="16" />Riego cada {{ $cultivo->frecuenciaRiegoMin }}–{{ $cultivo->frecuenciaRiegoMax }} días</span>
+            <span><x-icono name="termometro" :size="16" />{{ $n($cultivo->tempCriticaMinima) }} a {{ $n($cultivo->tempCriticaMaxima) }} °C</span>
+            @if($cultivo->cicloProductivo)<span><x-icono name="ciclo" :size="16" />{{ $cultivo->cicloProductivo }} días a cosecha</span>@endif
+        </div>
+    </div>
+    <div class="crop-hero-acc">
         <a href="{{ route('cultivos.edit', $cultivo) }}" class="btn"><x-icono name="editar" :size="18" />Editar</a>
         <form method="POST" action="{{ route('cultivos.destroy', $cultivo) }}" data-confirmar="¿Eliminar el cultivo «{{ $cultivo->nombreCultivo }}»?" data-confirmar-texto="Se quitará del catálogo. Si hay parcelas que lo usan, no se podrá eliminar." data-confirmar-verbo="Eliminar cultivo">@csrf @method('DELETE')<button class="btn btn-danger" type="submit"><x-icono name="borrar" :size="18" />Eliminar</button></form>
-        <a href="{{ route('parcelas.create') }}" class="btn btn-primary">Crear parcela con este cultivo</a>
+        <a href="{{ route('parcelas.create', ['cultivo' => $cultivo->idCultivo]) }}" class="btn btn-primary">Crear parcela con este cultivo</a>
     </div>
+    @if($cr)<a class="crop-credito" href="{{ $cr['url'] }}" target="_blank" rel="noopener">Foto: {{ \Illuminate\Support\Str::limit($cr['autor'] ?: 'Wikimedia Commons', 40) }} · {{ $cr['licencia'] }}</a>@endif
 </header>
+
+<section class="panel" aria-labelledby="h-cmp" style="margin-bottom:24px">
+    <div class="panel-head"><h2 id="h-cmp">Frente al promedio del catálogo</h2><span class="t-meta">{{ $comparacion['total'] }} cultivos</span></div>
+    <div class="panel-body cmp-grid">
+        @foreach($comparacion['filas'] as $f)
+            <div class="cmp">
+                <div class="row between"><span class="l">{{ $f['nombre'] }}</span><span class="num"><strong>{{ $f['texto'] }}</strong> <span class="t-meta">prom. {{ $f['prom_texto'] }}</span></span></div>
+                <div class="cmp-bar" role="img" aria-label="{{ $f['nombre'] }}: {{ $f['texto'] }}, promedio {{ $f['prom_texto'] }}"><i style="width:{{ $f['pct'] }}%"></i><b style="left:{{ $f['prom_pct'] }}%"></b></div>
+                <span class="t-meta">{{ $f['lectura'] }}</span>
+            </div>
+        @endforeach
+    </div>
+</section>
 
 <div class="grid g-main">
 <div class="stack-lg" style="min-width:0">

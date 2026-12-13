@@ -35,13 +35,15 @@ class PaginasTest extends TestCase
     {
         [$parcela, $user] = $this->escenario();
         $this->actingAs($user);
+        $disp = \App\Models\Dispositivo::create(['user_id' => $user->id, 'parcela_id' => $parcela->id, 'nombre' => 'Sensor norte', 'token' => \App\Models\Dispositivo::nuevoToken()]);
+        app(\App\Services\SensorService::class)->simular($disp->fresh('ultimaLectura'));
 
         $rutas = [
             '/dashboard', '/alertas', '/alertas/archivadas', '/parcelas', "/parcelas/{$parcela->id}", "/parcelas/{$parcela->id}/edit",
             '/parcelas/create', '/parcelas/papelera/ver', "/parcelas/{$parcela->id}/recomendaciones", '/recomendaciones', '/cultivos',
             "/cultivos/{$parcela->idCultivo}", "/cultivos/{$parcela->idCultivo}/edit", '/cultivos/create',
             '/clima', "/clima?parcela={$parcela->id}", '/clima?ciudad=Puno', '/clima?lat=-14.88&lon=-70.58',
-            '/reportes', '/profile',
+            '/reportes', '/profile', '/sensores', '/asistente', "/sensores/{$disp->id}",
         ];
 
         foreach ($rutas as $ruta) {

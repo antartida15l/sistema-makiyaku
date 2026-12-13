@@ -45,6 +45,8 @@ class CultivoRequest extends FormRequest
             'cicloProductivo' => ['nullable', 'integer', 'min:1', 'max:730'],
             'descripcion' => ['nullable', 'string', 'max:5000'],
             'observaciones' => ['nullable', 'string', 'max:5000'],
+            'foto' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
+            'quitar_foto' => ['nullable', 'boolean'],
         ];
     }
 
@@ -57,6 +59,9 @@ class CultivoRequest extends FormRequest
             'humedadOptimaMax.gte' => 'La humedad máxima debe ser mayor o igual a la mínima.',
             'tempCriticaMaxima.gte' => 'La temperatura máxima debe ser mayor o igual a la mínima.',
             'diasEtapaConsumoMax.gte' => 'El fin de la etapa debe ser posterior al inicio.',
+            'foto.image' => 'La foto debe ser una imagen.',
+            'foto.mimes' => 'Sube la foto en JPG, PNG o WebP.',
+            'foto.max' => 'La foto no puede pesar más de 5 MB.',
         ];
     }
 

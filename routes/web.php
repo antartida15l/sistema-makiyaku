@@ -1,6 +1,8 @@
 <?php
 
 use App\Http\Controllers\AlertaController;
+use App\Http\Controllers\AsistenteController;
+use App\Http\Controllers\SensorController;
 use App\Http\Controllers\ClimaController;
 use App\Http\Controllers\CultivoController;
 use App\Http\Controllers\DashboardController;
@@ -91,6 +93,25 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::get('/', [ReporteController::class, 'index'])->name('index');
         Route::get('/ver', [ReporteController::class, 'ver'])->name('ver');
         Route::get('/csv', [ReporteController::class, 'csv'])->name('csv');
+    });
+
+    // Asistente Yaku (IA)
+    Route::get('/asistente', [AsistenteController::class, 'index'])->name('asistente.index');
+    Route::post('/asistente/chat', [AsistenteController::class, 'chat'])->middleware('throttle:20,1')->name('asistente.chat');
+
+    // Sensores ESP32
+    Route::prefix('sensores')->name('sensores.')->group(function () {
+        Route::get('/', [SensorController::class, 'index'])->name('index');
+        Route::post('/', [SensorController::class, 'store'])->name('store');
+        Route::get('/exportar', [SensorController::class, 'exportar'])->name('exportar-todo');
+        Route::get('/{dispositivo}', [SensorController::class, 'show'])->name('show');
+        Route::put('/{dispositivo}', [SensorController::class, 'update'])->name('update');
+        Route::delete('/{dispositivo}', [SensorController::class, 'destroy'])->name('destroy');
+        Route::get('/{dispositivo}/datos', [SensorController::class, 'datos'])->name('datos');
+        Route::get('/{dispositivo}/exportar', [SensorController::class, 'exportar'])->name('exportar');
+        Route::get('/{dispositivo}/codigo', [SensorController::class, 'codigo'])->name('codigo');
+        Route::post('/{dispositivo}/token', [SensorController::class, 'regenerarToken'])->name('token');
+        Route::post('/{dispositivo}/simular', [SensorController::class, 'simular'])->name('simular');
     });
 
     // Perfil

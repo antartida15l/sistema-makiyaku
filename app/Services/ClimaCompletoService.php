@@ -103,13 +103,13 @@ class ClimaCompletoService
             // Si Open-Meteo rechaza una variable (cambian de nombre con el tiempo) se quita y se reintenta:
             // la pantalla pierde ese dato, pero no se cae.
             for ($intento = 0; $intento < 4; $intento++) {
-                $r = Http::timeout(15)->retry(2, 600, throw: false)->get(self::URL, [
+                $r = ApiMetricas::medir('open_meteo', fn () => Http::timeout(15)->retry(2, 600, throw: false)->get(self::URL, [
                     'latitude' => round($lat, 4), 'longitude' => round($lon, 4),
                     'current' => implode(',', $vars['current']),
                     'hourly' => implode(',', $vars['hourly']),
                     'daily' => implode(',', $vars['daily']),
                     'timezone' => 'auto', 'wind_speed_unit' => 'ms', 'past_days' => 3, 'forecast_days' => 14,
-                ]);
+                ]));
 
                 if ($r->successful() && $r->json('current')) {
                     return $this->normalizar($r->json());
@@ -227,11 +227,11 @@ class ClimaCompletoService
     {
         return Cache::remember(sprintf('om:aire:%.2f:%.2f', $lat, $lon), 3600, function () use ($lat, $lon) {
             try {
-                $r = Http::timeout(10)->retry(1, 400, throw: false)->get(self::URL_AIRE, [
+                $r = ApiMetricas::medir('open_meteo_aire', fn () => Http::timeout(10)->retry(1, 400, throw: false)->get(self::URL_AIRE, [
                     'latitude' => round($lat, 4), 'longitude' => round($lon, 4), 'timezone' => 'auto', 'forecast_days' => 3,
                     'current' => 'us_aqi,european_aqi,pm10,pm2_5,carbon_monoxide,nitrogen_dioxide,sulphur_dioxide,ozone,aerosol_optical_depth,dust',
                     'hourly' => 'us_aqi,pm10,pm2_5,dust',
-                ]);
+                ]));
 
                 if (!$r->successful() || !$r->json('current')) {
                     return null;
@@ -328,11 +328,11 @@ class ClimaCompletoService
     {
         try {
             $fin = Carbon::today()->subYear();
-            $r = Http::timeout(15)->retry(1, 500, throw: false)->get(self::URL_ARCHIVO, [
+            $r = ApiMetricas::medir('open_meteo_archivo', fn () => Http::timeout(15)->retry(1, 500, throw: false)->get(self::URL_ARCHIVO, [
                 'latitude' => round($lat, 4), 'longitude' => round($lon, 4), 'timezone' => 'auto',
                 'start_date' => $fin->copy()->subDays(29)->toDateString(), 'end_date' => $fin->toDateString(),
                 'daily' => 'precipitation_sum',
-            ]);
+            ]));
 
             return $r->successful() ? round(array_sum(array_filter($r->json('daily.precipitation_sum') ?? [])), 1) : null;
         } catch (Throwable $e) {

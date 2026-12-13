@@ -60,6 +60,8 @@ class Alerta extends Model
     public const TIPO_RENOVAR_HIDROGEL = 'renovar_hidrogel';
     public const TIPO_FIN_CICLO = 'fin_ciclo_proximo';
     public const TIPO_CICLO_COMPLETADO = 'ciclo_completado';
+    public const TIPO_VIENTO_FUERTE = 'viento_fuerte';
+    public const TIPO_RIESGO_HONGOS = 'riesgo_hongos';
 
     // Grupos: solo puede haber UNA alerta activa por parcela y grupo.
     public const GRUPO_RIEGO = 'riego';
@@ -68,6 +70,16 @@ class Alerta extends Model
     public const GRUPO_LLUVIA = 'lluvia';
     public const GRUPO_CICLO = 'ciclo';
     public const GRUPO_HIDROGEL = 'hidrogel';
+    public const GRUPO_VIENTO = 'viento';
+    public const GRUPO_HONGOS = 'hongos';
+    public const GRUPO_SENSOR = 'sensor';
+
+    /** Nombre para mostrar de cada grupo (filtros, graficos y reportes). */
+    public const TEMAS = [
+        'riego' => 'Riego', 'helada' => 'Helada', 'calor' => 'Calor', 'lluvia' => 'Lluvia',
+        'viento' => 'Viento', 'hongos' => 'Hongos', 'ciclo' => 'Ciclo del cultivo',
+        'hidrogel' => 'Hidrogel', 'sensor' => 'Sensores ESP32',
+    ];
 
     public const GRUPO_POR_TIPO = [
         self::TIPO_RIEGO_URGENTE => self::GRUPO_RIEGO,
@@ -79,6 +91,8 @@ class Alerta extends Model
         self::TIPO_RENOVAR_HIDROGEL => self::GRUPO_HIDROGEL,
         self::TIPO_FIN_CICLO => self::GRUPO_CICLO,
         self::TIPO_CICLO_COMPLETADO => self::GRUPO_CICLO,
+        self::TIPO_VIENTO_FUERTE => self::GRUPO_VIENTO,
+        self::TIPO_RIESGO_HONGOS => self::GRUPO_HONGOS,
     ];
 
     // Quien archivo la alerta

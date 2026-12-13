@@ -241,6 +241,7 @@ class ParcelaController extends Controller
             'historialClima' => $parcela->climaHistorial()->where('fecha_registro', '>=', now()->subDays(7))->orderBy('fecha_registro')->get(['fecha_registro', 'temperatura', 'humedad', 'lluvia_72h_mm']),
             'pronostico' => $pronostico,
             'recomendaciones' => $parcela->recomendaciones()->activas()->ordenarPorRelevancia()->limit(4)->get(),
+            'sensores' => \App\Models\Dispositivo::where('parcela_id', $parcela->id)->where('user_id', $parcela->user_id)->with('ultimaLectura')->get(),
         ]);
     }
 
